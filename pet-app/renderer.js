@@ -3,10 +3,14 @@ const POLL_MS = 700
 
 const bubble = document.getElementById('bubble')
 const tasksEl = document.getElementById('tasks')
+const mini = document.getElementById('mini')
+const minimizeBtn = document.getElementById('minimize')
 const layers = [
   document.querySelector('.sprite-a'),
   document.querySelector('.sprite-b'),
 ]
+
+let collapsed = false
 
 const STATE_FRAMES = {
   idle: ['assets/sprites/idle_0.png', 'assets/sprites/idle_1.png'],
@@ -107,7 +111,37 @@ function renderTasks(list) {
   })
 }
 
+function applyCollapsed(next) {
+  if (next === collapsed) return
+  collapsed = next
+  document.body.classList.toggle('collapsed', next)
+}
+
+async function postCollapsed(next) {
+  applyCollapsed(next)
+  try {
+    await fetch(`${ENDPOINT}/collapse`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ collapsed: next }),
+    })
+  } catch {
+    // ignore
+  }
+}
+
+minimizeBtn.addEventListener('click', event => {
+  event.stopPropagation()
+  postCollapsed(true)
+})
+
+mini.addEventListener('click', event => {
+  event.stopPropagation()
+  postCollapsed(false)
+})
+
 function render(data) {
+  if (typeof data.collapsed === 'boolean') applyCollapsed(data.collapsed)
   const all = Array.isArray(data.sessions) ? data.sessions : []
   sessions = all.filter(item => item.running || item.waiting)
   setSpriteState(aggregateState(sessions))

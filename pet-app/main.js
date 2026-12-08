@@ -5,25 +5,42 @@ const { execFile } = require('node:child_process')
 
 const PORT = 47821
 const HOST = '127.0.0.1'
-const WINDOW_WIDTH = 300
-const WINDOW_HEIGHT = 430
+const WINDOW_WIDTH = 236
+const WINDOW_HEIGHT = 320
+const COLLAPSED_WIDTH = 72
+const COLLAPSED_HEIGHT = 72
 
 /** @type {BrowserWindow | null} */
 let win = null
 /** @type {Tray | null} */
 let tray = null
+let collapsed = false
 /** @type {{ sessions: any[]; ts: number; plugin?: string }} */
 let snapshot = { sessions: [], ts: 0 }
 /** @type {Array<{ type: 'focus'; sessionId: string }>} */
 const commands = []
+
+function setCollapsed(next) {
+  collapsed = Boolean(next)
+  if (!win || win.isDestroyed()) return
+  const bounds = win.getBounds()
+  const width = collapsed ? COLLAPSED_WIDTH : WINDOW_WIDTH
+  const height = collapsed ? COLLAPSED_HEIGHT : WINDOW_HEIGHT
+  win.setBounds({
+    x: bounds.x + bounds.width - width,
+    y: bounds.y + bounds.height - height,
+    width,
+    height,
+  })
+}
 
 function createWindow() {
   const { workArea } = screen.getPrimaryDisplay()
   win = new BrowserWindow({
     width: WINDOW_WIDTH,
     height: WINDOW_HEIGHT,
-    x: workArea.x + workArea.width - WINDOW_WIDTH - 24,
-    y: workArea.y + workArea.height - WINDOW_HEIGHT - 16,
+    x: workArea.x + workArea.width - WINDOW_WIDTH - 20,
+    y: workArea.y + workArea.height - WINDOW_HEIGHT - 12,
     frame: false,
     transparent: true,
     resizable: false,
@@ -137,7 +154,18 @@ function startServer() {
     }
 
     if (req.method === 'GET' && url.pathname === '/state') {
-      sendJson(res, 200, snapshot)
+      sendJson(res, 200, { ...snapshot, collapsed })
+      return
+    }
+
+    if (req.method === 'POST' && url.pathname === '/collapse') {
+      try {
+        const parsed = JSON.parse(await readBody(req))
+        setCollapsed(parsed.collapsed === true)
+        sendJson(res, 200, { ok: true, collapsed })
+      } catch (error) {
+        sendJson(res, 400, { ok: false, error: String(error && error.message) })
+      }
       return
     }
 
