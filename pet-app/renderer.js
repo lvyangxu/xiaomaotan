@@ -47,8 +47,8 @@ function syncWindowHeight() {
 const STATE_FRAMES = {
   idle: ['assets/sprites/idle_0.png', 'assets/sprites/idle_1.png', 'assets/sprites/idle_2.png', 'assets/sprites/idle_3.png'],
   working: ['assets/sprites/working_0.png', 'assets/sprites/working_1.png', 'assets/sprites/working_2.png', 'assets/sprites/working_3.png'],
-  waiting: ['assets/sprites/waiting.png'],
-  done: ['assets/sprites/done.png'],
+  waiting: ['assets/sprites/waiting_0.png'],
+  done: ['assets/sprites/done_0.png'],
 }
 
 let sessions = []
