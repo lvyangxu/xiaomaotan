@@ -6,7 +6,7 @@ import { join } from 'node:path'
 const ENDPOINT = 'http://127.0.0.1:47821/state'
 const STATE_DIR = join(process.env.USERPROFILE || process.env.HOME || '.', '.dsh-pet')
 const STATE_FILE = join(STATE_DIR, 'qoder-state.json')
-const PRUNE_MS = 2 * 60 * 60 * 1000
+const PRUNE_MS = 30 * 60 * 1000
 
 function readStdin() {
   try {

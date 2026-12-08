@@ -1,10 +1,15 @@
 const ENDPOINT = 'http://127.0.0.1:47821'
 const POLL_MS = 700
 const FRAME_MS = 150
+const DONE_KEEP_MS = 30 * 60 * 1000
+const PET_SIZE_BASE = 128
+const PET_SCALE_MIN = 0.7
+const PET_SCALE_MAX = 1.35
 
 const sprite = document.getElementById('sprite')
 const tasksEl = document.getElementById('tasks')
 const minimizeBtn = document.getElementById('minimize')
+const petEl = document.getElementById('pet')
 
 // 每个状态一组帧，按「去-回」ping-pong 播放，切换时不闪
 const STATE_FRAMES = {
@@ -19,6 +24,40 @@ let spriteState = ''
 let frameIndex = 0
 let frameTimer = null
 let taskSignature = ''
+const dismissed = new Map()
+
+let petScale = (() => {
+  const stored = Number(localStorage.getItem('petScale'))
+  return Number.isFinite(stored) && stored > 0 ? stored : 1
+})()
+
+function applyPetScale() {
+  document.documentElement.style.setProperty('--pet-size', `${Math.round(PET_SIZE_BASE * petScale)}px`)
+}
+
+petEl.addEventListener('wheel', event => {
+  event.preventDefault()
+  const step = event.deltaY > 0 ? -0.05 : 0.05
+  petScale = Math.min(PET_SCALE_MAX, Math.max(PET_SCALE_MIN, petScale + step))
+  localStorage.setItem('petScale', String(petScale))
+  applyPetScale()
+  fetch(`${ENDPOINT}/wheel`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ scale: petScale }),
+  }).catch(() => {})
+}, { passive: false })
+
+applyPetScale()
+
+// 把本地保存的缩放同步给主进程，保证 /state 里读到的是当前值
+if (Math.abs(petScale - 1) > 0.001) {
+  fetch(`${ENDPOINT}/wheel`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ scale: petScale }),
+  }).catch(() => {})
+}
 
 function baseName(p) {
   if (typeof p !== 'string' || !p) return ''
@@ -86,10 +125,11 @@ function renderTasks(list) {
   }
 
   visible.forEach(session => {
+    const done = !session.running && !session.waiting
     const row = document.createElement('div')
-    row.className = 'task' + (session.waiting ? ' waiting' : '')
+    row.className = 'task' + (session.waiting ? ' waiting' : '') + (done ? ' done' : '')
     row.dataset.sessionId = session.sessionId
-    row.title = `${labelOf(session)}\n${session.cwd || ''}`
+    row.title = `${labelOf(session)}\n${session.cwd || ''}${done ? '\n已完成，点击跳转后移除' : ''}`
 
     const badge = document.createElement('span')
     badge.className = 'src src-' + (session.source === 'qoder' ? 'qoder' : 'dsh')
@@ -103,18 +143,29 @@ function renderTasks(list) {
     dot.className = 'dot'
 
     row.append(badge, title, dot)
-    if (session.source === 'qoder') {
-      row.title = `${labelOf(session)}\n${session.cwd || ''}\nQoder 任务暂不支持点击跳转`
-    } else {
-      row.addEventListener('click', () => focusSession(session.sessionId))
-    }
+    row.addEventListener('click', () => {
+      focusSession(session.sessionId, session.source)
+      if (done) {
+        dismissed.set(session.sessionId, Date.now())
+        taskSignature = ''
+        renderTasks(sessions)
+      }
+    })
     tasksEl.appendChild(row)
   })
 }
 
 function render(data) {
   const all = Array.isArray(data.sessions) ? data.sessions : []
-  sessions = all.filter(item => item.running || item.waiting)
+  const now = Date.now()
+  sessions = all.filter(item => {
+    if (item.running || item.waiting) {
+      dismissed.delete(item.sessionId)
+      return true
+    }
+    if (dismissed.has(item.sessionId)) return false
+    return now - (item.updatedAt || 0) < DONE_KEEP_MS
+  })
   setSpriteState(aggregateState(sessions))
   renderTasks(sessions)
 }
@@ -129,13 +180,13 @@ async function poll() {
   setTimeout(poll, POLL_MS)
 }
 
-async function focusSession(sessionId) {
+async function focusSession(sessionId, source) {
   if (!sessionId) return
   try {
     await fetch(`${ENDPOINT}/focus`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ sessionId }),
+      body: JSON.stringify({ sessionId, source: source || 'dsh' }),
     })
   } catch {
     // ignore

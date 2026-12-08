@@ -33,7 +33,7 @@ body {
 
 .sprite-stack {
   position: relative;
-  width: 128px;
+  width: var(--pet-size, 128px);
   aspect-ratio: 1 / 1;
   pointer-events: none;
 }
@@ -120,6 +120,10 @@ body {
 }
 
 .task.waiting .dot { background: #ffb05c; box-shadow: 0 0 6px rgba(255, 176, 92, 0.9); }
+
+.task.done { opacity: 0.72; }
+.task.done .dot { background: #7f8792; box-shadow: none; }
+.task.done .title { color: #c3c0b8; }
 
 .empty {
   font-size: 10px;

@@ -1,7 +1,20 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, globalShortcut } = require('electron')
 const http = require('node:http')
 const path = require('node:path')
+const fs = require('node:fs')
 const { execFile } = require('node:child_process')
+
+const LOG_FILE = path.join(__dirname, 'pet.log')
+function log(...args) {
+  const line = `${new Date().toISOString()} ${args.map(value => {
+    try { return typeof value === 'string' ? value : JSON.stringify(value) } catch { return String(value) }
+  }).join(' ')}\n`
+  try { fs.appendFileSync(LOG_FILE, line) } catch { /* ignore */ }
+  console.log(...args)
+}
+
+process.on('uncaughtException', error => log('uncaughtException:', error && error.stack || String(error)))
+process.on('unhandledRejection', error => log('unhandledRejection:', error && error.stack || String(error)))
 
 const PORT = 47821
 const HOST = '127.0.0.1'
@@ -13,6 +26,7 @@ let win = null
 /** @type {Tray | null} */
 let tray = null
 let collapsed = false
+let petScale = 1
 /** @type {Map<string, { sessions: any[]; ts: number }>} 按来源（dsh / qoder）分开存 */
 const sources = new Map()
 let snapshot = { sessions: [], ts: 0 }
@@ -73,7 +87,8 @@ function createWindow() {
   win.on('closed', () => { win = null })
 }
 
-function focusDshWindow() {
+function focusApp(processNames) {
+  const names = JSON.stringify(processNames)
   const script = [
     'Add-Type @"',
     'using System;',
@@ -85,7 +100,12 @@ function focusDshWindow() {
     '  [DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr h, bool alt);',
     '}',
     '"@',
-    "$p = Get-Process 'DeepSeek Harness' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1",
+    `$names = ${names}`,
+    '$p = $null',
+    'foreach ($name in $names) {',
+    '  $p = Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1',
+    '  if ($p) { break }',
+    '}',
     'if ($p) {',
     '  $h = $p.MainWindowHandle',
     '  # 只有最小化时才还原；最大化/普通状态一律不动窗口大小',
@@ -97,7 +117,23 @@ function focusDshWindow() {
   execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script], () => {})
 }
 
-function focusSession(sessionId) {
+const DSH_PROCESSES = ['DeepSeek Harness']
+const QODER_PROCESSES = ['Qoder CN IDE', 'Qoder CN', 'Qoder']
+
+function focusDshWindow() {
+  focusApp(DSH_PROCESSES)
+}
+
+function focusQoderWindow() {
+  focusApp(QODER_PROCESSES)
+}
+
+function focusSession(sessionId, source) {
+  if (source === 'qoder') {
+    // Qoder 没有会话级跳转接口，只能把窗口带到前台
+    focusQoderWindow()
+    return
+  }
   commands.push({ type: 'focus', sessionId })
   if (commands.length > 20) commands.splice(0, commands.length - 20)
   focusDshWindow()
@@ -167,7 +203,34 @@ function startServer() {
     }
 
     if (req.method === 'GET' && url.pathname === '/state') {
-      sendJson(res, 200, { ...snapshot, collapsed })
+      sendJson(res, 200, { ...snapshot, collapsed, petScale })
+      return
+    }
+
+    if (req.method === 'POST' && url.pathname === '/wheel') {
+      try {
+        const parsed = JSON.parse(await readBody(req))
+        const next = Number(parsed.scale)
+        if (Number.isFinite(next)) petScale = Math.min(1.35, Math.max(0.7, next))
+        sendJson(res, 200, { ok: true, petScale })
+      } catch (error) {
+        sendJson(res, 400, { ok: false, error: String(error && error.message) })
+      }
+      return
+    }
+
+    // 调试用：向渲染层注入一次滚轮事件，验证缩放链路
+    if (req.method === 'POST' && url.pathname === '/debug-wheel') {
+      try {
+        const parsed = JSON.parse(await readBody(req))
+        const deltaY = Number(parsed.deltaY) || 120
+        if (win && !win.isDestroyed()) {
+          win.webContents.sendInputEvent({ type: 'mouseWheel', x: 110, y: 150, deltaX: 0, deltaY, canScroll: true })
+        }
+        sendJson(res, 200, { ok: true, deltaY })
+      } catch (error) {
+        sendJson(res, 400, { ok: false, error: String(error && error.message) })
+      }
       return
     }
 
@@ -200,7 +263,7 @@ function startServer() {
           sendJson(res, 400, { ok: false, error: 'sessionId required' })
           return
         }
-        focusSession(parsed.sessionId)
+        focusSession(parsed.sessionId, parsed.source)
         sendJson(res, 200, { ok: true })
       } catch (error) {
         sendJson(res, 400, { ok: false, error: String(error && error.message) })
@@ -217,10 +280,10 @@ function startServer() {
   })
 
   server.on('error', error => {
-    console.error('[xiaomaotan-pet] server error', error)
+    log('[xiaomaotan-pet] server error', error && error.stack || String(error))
   })
   server.listen(PORT, HOST, () => {
-    console.log(`[xiaomaotan-pet] listening on http://${HOST}:${PORT}`)
+    log(`[xiaomaotan-pet] listening on http://${HOST}:${PORT}`)
   })
   return server
 }
@@ -251,9 +314,9 @@ function toggleWindow() {
 }
 
 app.whenReady().then(() => {
+  startServer()
   createWindow()
   createTray()
-  startServer()
   globalShortcut.register('Alt+Shift+X', toggleWindow)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
