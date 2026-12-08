@@ -34,7 +34,9 @@ npm start
 
 ## 交互
 
-- 点击任务行：切到该会话。
+- 点击任务行：DSH 任务切到该会话；Qoder 任务把 Qoder 窗口带到前台（无会话级跳转）。
+- 已完成的会话在列表里保留 30 分钟并置灰；点一下跳转后立即移除。
+- 鼠标滚轮在猫身上滚动可放大/缩小（0.7x ~ 1.35x，会记住）。
 - 右上角悬停出现 `–`：收进系统托盘；点托盘图标（或菜单「显示 / 隐藏」、`Alt+Shift+X`）恢复。
 - 窗口可拖动（猫身区域是拖拽区）。
 
@@ -52,7 +54,8 @@ Qoder 通过官方 hooks 接入，不需要给 Qoder 写插件：
 - 钩子配置在 `~/.qoder-cn/settings.json`（Qoder CN）的 `hooks` 组，`qoder-pet-hook.mjs` 从 stdin 读事件、汇总后 POST 到桌宠，`source` 为 `qoder`；
 - 事件映射见 `qoder-bridge/README.md`；
 - 桌宠里 Qoder 任务带蓝色 `Q` 角标，DSH 任务带灰色 `D` 角标；
-- Qoder 任务**暂不支持点击跳转**（Qoder 没有 DSH 那种 `openSession` 接口），点击没有反应；点 DSH 任务仍正常切会话。
+- 点击 Qoder 任务只会把 Qoder 窗口激活，不能切到具体会话（Qoder 没有 `openSession` 这类接口）；
+- 已完成的 Qoder 会话同样保留 30 分钟再消失。
 
 改完 hooks 需要重启 Qoder 才生效；钩子里桌宠没开时会静默失败，不影响 Qoder。
 
