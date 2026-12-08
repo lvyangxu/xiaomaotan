@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Xiaomaotan pet bridge",
+    "description": "Pushes session running and waiting state to the Xiaomaotan desktop pet and applies the pet's session focus requests.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,5 @@
+- insert:
+    - id: xiaomaotan-pet-bridge
+      name: '@local/xiaomaotan-pet-bridge'
+      config:
+        endpoint: http://127.0.0.1:47821

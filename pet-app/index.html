@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src http://127.0.0.1:47821" />
+  <title>小毛毯</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="bubble" class="bubble"></div>
+    <div id="pet" class="pet">
+      <div class="sprite-stack">
+        <img class="sprite sprite-a" src="assets/sprites/idle_0.png" alt="" draggable="false" />
+        <img class="sprite sprite-b" src="assets/sprites/idle_1.png" alt="" draggable="false" />
+        <img class="sprite sprite-c" src="assets/sprites/idle_2.png" alt="" draggable="false" />
+      </div>
+      <div class="shadow"></div>
+    </div>
+    <div id="tasks" class="tasks"></div>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>
