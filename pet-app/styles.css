@@ -27,7 +27,6 @@ body {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  -webkit-app-region: drag;
   cursor: grab;
 }
 

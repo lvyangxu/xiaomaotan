@@ -202,4 +202,34 @@ minimizeBtn.addEventListener('click', event => {
   }).catch(() => {})
 })
 
+// 自绘拖拽（替代 -webkit-app-region，避免吞掉滚轮）
+const host = window.petHost
+let dragging = false
+let dragStartX = 0
+let dragStartY = 0
+
+petEl.addEventListener('mousedown', event => {
+  if (event.button !== 0) return
+  if (event.target.closest && event.target.closest('.task')) return
+  dragging = true
+  dragStartX = event.screenX
+  dragStartY = event.screenY
+  if (host) host.dragStart()
+  event.preventDefault()
+})
+
+window.addEventListener('mousemove', event => {
+  if (!dragging || !host) return
+  const dx = event.screenX - dragStartX
+  const dy = event.screenY - dragStartY
+  if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return
+  host.dragMove(dx, dy)
+})
+
+window.addEventListener('mouseup', () => {
+  if (!dragging) return
+  dragging = false
+  if (host) host.dragEnd()
+})
+
 poll()

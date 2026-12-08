@@ -77,6 +77,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false,
+      preload: path.join(__dirname, 'preload.js'),
     },
   })
 
@@ -88,7 +89,7 @@ function createWindow() {
 }
 
 function focusApp(processNames) {
-  const names = JSON.stringify(processNames)
+  const names = processNames.map(name => `'${name.replace(/'/g, "''")}'`).join(',')
   const script = [
     'Add-Type @"',
     'using System;',
@@ -98,9 +99,12 @@ function focusApp(processNames) {
     '  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);',
     '  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);',
     '  [DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr h, bool alt);',
+    '  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();',
+    '  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);',
+    '  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool attach);',
     '}',
     '"@',
-    `$names = ${names}`,
+    `$names = @(${names})`,
     '$p = $null',
     'foreach ($name in $names) {',
     '  $p = Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1',
@@ -108,17 +112,38 @@ function focusApp(processNames) {
     '}',
     'if ($p) {',
     '  $h = $p.MainWindowHandle',
-    '  # 只有最小化时才还原；最大化/普通状态一律不动窗口大小',
     '  if ([XmtWin]::IsIconic($h)) { [XmtWin]::ShowWindow($h, 9) | Out-Null }',
-    '  [XmtWin]::SetForegroundWindow($h) | Out-Null',
+    '  $ok = [XmtWin]::SetForegroundWindow($h)',
+    '  if (-not $ok) {',
+    '    # 前台锁定时，挂到前台线程再抢一次',
+    '    $fg = [XmtWin]::GetForegroundWindow()',
+    '    $fgPid = 0; $tPid = 0',
+    '    $fgTid = [XmtWin]::GetWindowThreadProcessId($fg, [ref]$fgPid)',
+    '    $tid = [XmtWin]::GetWindowThreadProcessId($h, [ref]$tPid)',
+    '    [XmtWin]::AttachThreadInput($fgTid, $tid, $true) | Out-Null',
+    '    $ok = [XmtWin]::SetForegroundWindow($h)',
+    '    [XmtWin]::AttachThreadInput($fgTid, $tid, $false) | Out-Null',
+    '  }',
+    '  if (-not $ok) { [XmtWin]::SwitchToThisWindow($h, $true) }',
     '  [XmtWin]::SwitchToThisWindow($h, $true)',
     '}',
-  ].join('\n')
-  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script], () => {})
+  ].join('\r\n')
+
+  // 写成临时 ps1 再执行：-Command 传多行 here-string 会被参数转义弄坏
+  const scriptPath = path.join(app.getPath('temp'), 'xiaomaotan-focus.ps1')
+  try {
+    fs.writeFileSync(scriptPath, script, 'utf8')
+  } catch (error) {
+    log('[xiaomaotan-pet] write focus script failed', error)
+    return
+  }
+  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', scriptPath], error => {
+    if (error) log('[xiaomaotan-pet] focus script failed', error.message)
+  })
 }
 
 const DSH_PROCESSES = ['DeepSeek Harness']
-const QODER_PROCESSES = ['Qoder CN IDE', 'Qoder CN', 'Qoder']
+const QODER_PROCESSES = ['Qoder CN', 'Qoder']
 
 function focusDshWindow() {
   focusApp(DSH_PROCESSES)
@@ -168,7 +193,7 @@ function readBody(req, limit = 64 * 1024) {
   })
 }
 
-function startServer() {
+function startServer(attempt = 0) {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', `http://${HOST}:${PORT}`)
 
@@ -216,6 +241,16 @@ function startServer() {
       } catch (error) {
         sendJson(res, 400, { ok: false, error: String(error && error.message) })
       }
+      return
+    }
+
+    // 调试用：聚焦桌宠窗口
+    if (req.method === 'POST' && url.pathname === '/debug-focus') {
+      if (win && !win.isDestroyed()) {
+        win.show()
+        win.focus()
+      }
+      sendJson(res, 200, { ok: true })
       return
     }
 
@@ -280,6 +315,14 @@ function startServer() {
   })
 
   server.on('error', error => {
+    if (error && error.code === 'EADDRINUSE' && attempt < 20) {
+      log(`[xiaomaotan-pet] port busy, retry ${attempt + 1}`)
+      setTimeout(() => {
+        try { server.close() } catch { /* ignore */ }
+        startServer(attempt + 1)
+      }, 500)
+      return
+    }
     log('[xiaomaotan-pet] server error', error && error.stack || String(error))
   })
   server.listen(PORT, HOST, () => {
@@ -324,6 +367,19 @@ app.whenReady().then(() => {
 })
 
 ipcMain.handle('pet:hide', () => { if (win && !win.isDestroyed()) win.hide() })
+
+// 自绘拖拽：避免 -webkit-app-region: drag 吞掉滚轮事件
+let dragOrigin = null
+ipcMain.on('pet:drag-start', () => {
+  if (!win || win.isDestroyed()) return
+  const bounds = win.getBounds()
+  dragOrigin = { x: bounds.x, y: bounds.y }
+})
+ipcMain.on('pet:drag-move', (_event, dx, dy) => {
+  if (!win || win.isDestroyed() || !dragOrigin) return
+  win.setPosition(Math.round(dragOrigin.x + dx), Math.round(dragOrigin.y + dy))
+})
+ipcMain.on('pet:drag-end', () => { dragOrigin = null })
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
