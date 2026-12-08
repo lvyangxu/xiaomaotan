@@ -13,8 +13,25 @@ let win = null
 /** @type {Tray | null} */
 let tray = null
 let collapsed = false
-/** @type {{ sessions: any[]; ts: number; plugin?: string }} */
+/** @type {Map<string, { sessions: any[]; ts: number }>} 按来源（dsh / qoder）分开存 */
+const sources = new Map()
 let snapshot = { sessions: [], ts: 0 }
+
+function mergeSources() {
+  const merged = new Map()
+  for (const [source, entry] of sources) {
+    for (const session of entry.sessions) {
+      if (!session || !session.sessionId) continue
+      const next = { ...session, source }
+      const previous = merged.get(session.sessionId)
+      if (!previous || (next.updatedAt || 0) >= (previous.updatedAt || 0)) {
+        merged.set(session.sessionId, next)
+      }
+    }
+  }
+  snapshot = { sessions: [...merged.values()], ts: Date.now() }
+  return snapshot
+}
 /** @type {Array<{ type: 'focus'; sessionId: string }>} */
 const commands = []
 
@@ -133,13 +150,16 @@ function startServer() {
     if (req.method === 'POST' && url.pathname === '/state') {
       try {
         const parsed = JSON.parse(await readBody(req))
-        snapshot = {
-          plugin: typeof parsed.plugin === 'string' ? parsed.plugin : undefined,
-          ts: typeof parsed.ts === 'number' ? parsed.ts : Date.now(),
+        const source = typeof parsed.source === 'string' && parsed.source
+          ? parsed.source
+          : (parsed.plugin === 'xiaomaotan-pet-bridge' ? 'dsh' : 'unknown')
+        sources.set(source, {
           sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-        }
+          ts: typeof parsed.ts === 'number' ? parsed.ts : Date.now(),
+        })
+        mergeSources()
         if (win && !win.isDestroyed()) win.webContents.send('pet-state', snapshot)
-        sendJson(res, 200, { ok: true })
+        sendJson(res, 200, { ok: true, source, sessions: snapshot.sessions.length })
       } catch (error) {
         sendJson(res, 400, { ok: false, error: String(error && error.message) })
       }

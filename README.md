@@ -45,6 +45,17 @@ npm start
 - 播放是 JS 按 150ms 逐帧 ping-pong（0→1→2→3→2→1），不做透明度交叉淡化，避免重影/闪烁。
 - 白底转透明：`.research/matte.py`（四角洪水填充 + 羽化）。
 
+## Qoder（第一版：只显示状态）
+
+Qoder 通过官方 hooks 接入，不需要给 Qoder 写插件：
+
+- 钩子配置在 `~/.qoder-cn/settings.json`（Qoder CN）的 `hooks` 组，`qoder-pet-hook.mjs` 从 stdin 读事件、汇总后 POST 到桌宠，`source` 为 `qoder`；
+- 事件映射见 `qoder-bridge/README.md`；
+- 桌宠里 Qoder 任务带蓝色 `Q` 角标，DSH 任务带灰色 `D` 角标；
+- Qoder 任务**暂不支持点击跳转**（Qoder 没有 DSH 那种 `openSession` 接口），点击没有反应；点 DSH 任务仍正常切会话。
+
+改完 hooks 需要重启 Qoder 才生效；钩子里桌宠没开时会静默失败，不影响 Qoder。
+
 ## 已知限制
 
 - 只覆盖 DSH 桌面端当前窗口；不处理浏览器里另开的页面。

@@ -95,6 +95,21 @@ body {
   color: #ece9e1;
 }
 
+.src {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  color: #1b1d21;
+}
+
+.src-dsh { background: #c9c4b8; }
+.src-qoder { background: #7db7ff; }
+
 .dot {
   flex: 0 0 auto;
   width: 5px;

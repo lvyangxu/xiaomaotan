@@ -48,7 +48,7 @@ export function apply(ctx, config = {}) {
         waiting: item.waiting,
         updatedAt: item.updatedAt,
       }))
-    const body = JSON.stringify({ plugin: 'xiaomaotan-pet-bridge', ts: now, sessions: snapshot })
+    const body = JSON.stringify({ source: 'dsh', plugin: 'xiaomaotan-pet-bridge', ts: now, sessions: snapshot })
     if (body === lastPayload) return
     lastPayload = body
     fetch(`${endpoint}/state`, {

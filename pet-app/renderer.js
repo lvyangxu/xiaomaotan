@@ -91,6 +91,10 @@ function renderTasks(list) {
     row.dataset.sessionId = session.sessionId
     row.title = `${labelOf(session)}\n${session.cwd || ''}`
 
+    const badge = document.createElement('span')
+    badge.className = 'src src-' + (session.source === 'qoder' ? 'qoder' : 'dsh')
+    badge.textContent = session.source === 'qoder' ? 'Q' : 'D'
+
     const title = document.createElement('span')
     title.className = 'title'
     title.textContent = labelOf(session)
@@ -98,8 +102,12 @@ function renderTasks(list) {
     const dot = document.createElement('span')
     dot.className = 'dot'
 
-    row.append(title, dot)
-    row.addEventListener('click', () => focusSession(session.sessionId))
+    row.append(badge, title, dot)
+    if (session.source === 'qoder') {
+      row.title = `${labelOf(session)}\n${session.cwd || ''}\nQoder 任务暂不支持点击跳转`
+    } else {
+      row.addEventListener('click', () => focusSession(session.sessionId))
+    }
     tasksEl.appendChild(row)
   })
 }
