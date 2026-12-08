@@ -180,16 +180,16 @@ body.tasks-collapsed .tasks { display: none; }
 .minimize {
   position: absolute;
   top: 2px;
-  right: 4px;
+  left: calc(50% + (var(--pet-size, 128px) / 2) - 2px);
   z-index: 3;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: none;
   border-radius: 50%;
   background: rgba(30, 32, 36, 0.72);
   color: rgba(240, 238, 232, 0.75);
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1;
   cursor: pointer;
   opacity: 0;
