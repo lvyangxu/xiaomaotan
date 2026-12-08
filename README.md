@@ -41,11 +41,12 @@ npm start
 ## 素材
 
 - 角色来自用户提供的猫视频，抽帧做参考图，调用本机 ai-art-tool（Google Vertex AI / gemini-3.1-flash-image）生成白底立绘。
-- 尾巴摆动：局部重绘（local_repaint）生成「尾巴向左 / 向右」两个变体，合成时只把选区贴回底图，身体像素完全一致。
-- 白底转透明：`.research/matte.py`（四角洪水填充 + 羽化），三帧共用同一裁切框避免播放抖动。
+- 尾巴左右摆：用 XGAPI（gpt）/ gpt-image-2.5 以底图为唯一编辑对象生成「尾巴在左」的整图，再把底图身体贴回（排除右侧尾巴），得到两帧；两帧共用同一裁切框，身体像素保持一致。
+- 白底转透明：`.research/matte.py`（四角洪水填充 + 羽化）。
 
 ## 已知限制
 
 - 只覆盖 DSH 桌面端当前窗口；不处理浏览器里另开的页面。
 - 等待确认状态基于 `approval/asked` / `approval/decided`，尚未接入 `ask_user_question`。
-- 生成素材所用的共享 Vertex 账号在批量出图后返回 403（账号被标记），后续补帧需先解决账号问题或换中转站。
+- 生成素材用的共享 Vertex 账号在批量出图后多次返回 403（账号被标记），左侧尾巴改用 XGAPI（gpt）/ gpt-image-2.5 生成。
+- working 的左侧尾巴直接复用 idle 的尾巴图，再贴回 working 身体；两者姿势一致，肉眼基本无差。
