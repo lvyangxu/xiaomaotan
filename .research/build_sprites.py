@@ -1,7 +1,10 @@
-"""用「橘色眼睛 + 长胡须」的新底图重做贴图。
+"""用统一的裁切框重建全部贴图，保证状态切换时猫的位置和大小完全不变。
 
-- 身体一律取新底图，保证眼睛与胡须都是新版；
-- 尾巴动画只从变体图里取尾巴区域（左右下角），不碰脸和胡须。
+流程：
+1. 先把所有状态的所有帧做抠图（2048 原图坐标）；
+2. 取所有帧的并集外框作为唯一裁切框；
+3. 每帧都用这个框裁切、再缩放到统一高度。
+这样 idle / working / waiting / done 的贴图尺寸和猫的位置完全一致。
 """
 from pathlib import Path
 
@@ -71,45 +74,52 @@ def matte(image: Image.Image) -> Image.Image:
     return result
 
 
-def write_frames(prefix: str, images) -> None:
-    matted = [matte(image) for image in images]
-    union = None
-    for frame in matted:
-        box = frame.getbbox()
-        union = box if union is None else (
-            min(union[0], box[0]), min(union[1], box[1]),
-            max(union[2], box[2]), max(union[3], box[3]),
-        )
-    left = max(0, union[0] - PAD)
-    top = max(0, union[1] - PAD)
-    right = min(matted[0].width, union[2] + PAD)
-    bottom = min(matted[0].height, union[3] + PAD)
-
-    scale = TARGET_HEIGHT / (bottom - top)
-    size = (max(1, round((right - left) * scale)), TARGET_HEIGHT)
-    for index, frame in enumerate(matted):
-        frame.crop((left, top, right, bottom)).resize(size, Image.LANCZOS).save(OUT / f"{prefix}_{index}.png")
-    print(prefix, size, len(matted), "frames")
+def pick(name: str) -> Path:
+    amber = RAW / f"{name}_amber.png"
+    if amber.exists():
+        return amber
+    return RAW / f"{name}_eyes-whiskers.png"
 
 
 def main() -> None:
-    # 优先用「橘色眼睛 + 强化胡须」的 _amber 版本，缺的时候回退到 _eyes-whiskers
-    def pick(name: str) -> Path:
-        amber = RAW / f"{name}_amber.png"
-        if amber.exists():
-            return amber
-        return RAW / f"{name}_eyes-whiskers.png"
-
     idle = Image.open(pick("idle")).convert("RGB")
     working = Image.open(pick("working_clean")).convert("RGB")
 
     order = ["idle_tail_right_down", "idle_tail_left_down", "idle_tail_left_gptfull"]
-    for prefix, base in (("idle", idle), ("working", working)):
-        frames = [base] + [variant_frame(base, RAW / (name + ".png")) for name in order]
-        write_frames(prefix, frames)
 
-    for prefix in ("waiting", "done"):
-        write_frames(prefix, [Image.open(pick(prefix)).convert("RGB")])
+    groups = {
+        "idle": [idle] + [variant_frame(idle, RAW / (name + ".png")) for name in order],
+        "working": [working] + [variant_frame(working, RAW / (name + ".png")) for name in order],
+        "waiting": [Image.open(pick("waiting")).convert("RGB")],
+        "done": [Image.open(pick("done")).convert("RGB")],
+    }
+
+    # 全部帧统一抠图，再取并集外框
+    matted = {name: [matte(image) for image in frames] for name, frames in groups.items()}
+
+    union = None
+    for frames in matted.values():
+        for frame in frames:
+            box = frame.getbbox()
+            union = box if union is None else (
+                min(union[0], box[0]), min(union[1], box[1]),
+                max(union[2], box[2]), max(union[3], box[3]),
+            )
+
+    left = max(0, union[0] - PAD)
+    top = max(0, union[1] - PAD)
+    right = min(2048, union[2] + PAD)
+    bottom = min(2048, union[3] + PAD)
+    scale = TARGET_HEIGHT / (bottom - top)
+    size = (round((right - left) * scale), TARGET_HEIGHT)
+
+    for name, frames in matted.items():
+        for index, frame in enumerate(frames):
+            target = OUT / f"{name}_{index}.png"
+            frame.crop((left, top, right, bottom)).resize(size, Image.LANCZOS).save(target)
+        print(name, size, len(frames), "frames")
+
+    print("crop box", (left, top, right, bottom))
 
 
 if __name__ == "__main__":
