@@ -65,6 +65,7 @@ function createWindow() {
     y: workArea.y + workArea.height - WINDOW_HEIGHT - 12,
     frame: false,
     transparent: true,
+    backgroundColor: '#00000000',
     resizable: false,
     maximizable: false,
     minimizable: false,
@@ -82,9 +83,13 @@ function createWindow() {
   })
 
   win.setAlwaysOnTop(true, 'screen-saver')
+  win.setBackgroundColor('#00000000')
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   win.loadFile(path.join(__dirname, 'index.html'))
-  win.once('ready-to-show', () => win.showInactive())
+  win.once('ready-to-show', () => {
+    win.setBackgroundColor('#00000000')
+    win.showInactive()
+  })
   win.on('closed', () => { win = null })
 }
 

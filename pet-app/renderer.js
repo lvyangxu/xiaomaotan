@@ -33,7 +33,8 @@ function syncWindowHeight() {
   const petHeight = petEl.getBoundingClientRect().height
   const barHeight = taskbar.offsetHeight
   const tasksHeight = tasksEl.offsetHeight
-  const desired = Math.round(petHeight + barHeight + tasksHeight + 16)
+  // 顶部留出余量：贴图（含投影）不能贴到窗口边缘，否则每次重排都会裁掉耳朵
+  const desired = Math.round(petHeight + barHeight + tasksHeight + 26)
   if (Math.abs(desired - lastHeightSent) < 6) return
   lastHeightSent = desired
   fetch(`${ENDPOINT}/resize`, {
