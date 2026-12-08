@@ -8,8 +8,40 @@ const PET_SCALE_MAX = 1.35
 
 const sprite = document.getElementById('sprite')
 const tasksEl = document.getElementById('tasks')
+const taskbar = document.getElementById('taskbar')
+const taskCount = document.getElementById('taskcount')
 const minimizeBtn = document.getElementById('minimize')
 const petEl = document.getElementById('pet')
+
+let tasksCollapsed = localStorage.getItem('tasksCollapsed') === '1'
+
+function applyTasksCollapsed() {
+  document.body.classList.toggle('tasks-collapsed', tasksCollapsed)
+}
+
+taskbar.addEventListener('click', () => {
+  tasksCollapsed = !tasksCollapsed
+  localStorage.setItem('tasksCollapsed', tasksCollapsed ? '1' : '0')
+  applyTasksCollapsed()
+  setTimeout(syncWindowHeight, 120)
+})
+
+applyTasksCollapsed()
+
+let lastHeightSent = 0
+function syncWindowHeight() {
+  const petHeight = petEl.getBoundingClientRect().height
+  const barHeight = taskbar.offsetHeight
+  const tasksHeight = tasksEl.offsetHeight
+  const desired = Math.round(petHeight + barHeight + tasksHeight + 16)
+  if (Math.abs(desired - lastHeightSent) < 6) return
+  lastHeightSent = desired
+  fetch(`${ENDPOINT}/resize`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ height: desired }),
+  }).catch(() => {})
+}
 
 // 每个状态一组帧，按「去-回」ping-pong 播放，切换时不闪
 const STATE_FRAMES = {
@@ -41,6 +73,7 @@ petEl.addEventListener('wheel', event => {
   petScale = Math.min(PET_SCALE_MAX, Math.max(PET_SCALE_MIN, petScale + step))
   localStorage.setItem('petScale', String(petScale))
   applyPetScale()
+  setTimeout(syncWindowHeight, 30)
   fetch(`${ENDPOINT}/wheel`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -107,6 +140,11 @@ function setSpriteState(state) {
 }
 
 function renderTasks(list) {
+  const total = list.length
+  taskCount.textContent = total > 0 ? `${total} 个任务` : '暂无任务'
+  taskbar.classList.toggle('waiting', list.some(item => item.waiting))
+  taskbar.classList.toggle('empty', total === 0)
+
   const ordered = [...list].sort((a, b) => Number(b.waiting) - Number(a.waiting)
     || Number(b.running) - Number(a.running)
     || (b.updatedAt || 0) - (a.updatedAt || 0))
@@ -121,6 +159,7 @@ function renderTasks(list) {
     empty.className = 'empty'
     empty.textContent = '暂无进行中的任务'
     tasksEl.appendChild(empty)
+    syncWindowHeight()
     return
   }
 
@@ -153,6 +192,7 @@ function renderTasks(list) {
     })
     tasksEl.appendChild(row)
   })
+  syncWindowHeight()
 }
 
 function render(data) {
@@ -168,6 +208,7 @@ function render(data) {
   })
   setSpriteState(aggregateState(sessions))
   renderTasks(sessions)
+  setTimeout(syncWindowHeight, 120)
 }
 
 async function poll() {

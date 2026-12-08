@@ -21,6 +21,9 @@ body {
   gap: 2px;
 }
 
+/* 窗口高度是动态算的，子元素不能被压缩，否则测量会越量越小 */
+#app > * { flex: 0 0 auto; }
+
 .pet {
   position: relative;
   width: 100%;
@@ -55,6 +58,49 @@ body {
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.34), transparent 70%);
   pointer-events: none;
 }
+
+.taskbar {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(26, 28, 32, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  cursor: pointer;
+  font-size: 10.5px;
+  color: #d9d6cf;
+  -webkit-app-region: no-drag;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.taskbar:hover { background: rgba(44, 48, 56, 0.96); border-color: rgba(255, 255, 255, 0.22); }
+.taskbar.waiting { border-color: rgba(255, 176, 92, 0.55); }
+
+.taskbar-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #65d07d;
+  box-shadow: 0 0 6px rgba(101, 208, 125, 0.8);
+  flex: 0 0 auto;
+}
+
+.taskbar.waiting .taskbar-dot { background: #ffb05c; box-shadow: 0 0 6px rgba(255, 176, 92, 0.9); }
+
+.taskbar-count { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.chev {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: rgba(240, 238, 232, 0.55);
+  transition: transform 0.15s ease;
+}
+
+body.tasks-collapsed .chev { transform: rotate(-90deg); }
+body.tasks-collapsed .tasks { display: none; }
 
 .tasks {
   width: 100%;

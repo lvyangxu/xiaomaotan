@@ -244,25 +244,23 @@ function startServer(attempt = 0) {
       return
     }
 
-    // 调试用：聚焦桌宠窗口
-    if (req.method === 'POST' && url.pathname === '/debug-focus') {
-      if (win && !win.isDestroyed()) {
-        win.show()
-        win.focus()
-      }
-      sendJson(res, 200, { ok: true })
-      return
-    }
-
-    // 调试用：向渲染层注入一次滚轮事件，验证缩放链路
-    if (req.method === 'POST' && url.pathname === '/debug-wheel') {
+    if (req.method === 'POST' && url.pathname === '/resize') {
       try {
         const parsed = JSON.parse(await readBody(req))
-        const deltaY = Number(parsed.deltaY) || 120
-        if (win && !win.isDestroyed()) {
-          win.webContents.sendInputEvent({ type: 'mouseWheel', x: 110, y: 150, deltaX: 0, deltaY, canScroll: true })
+        const height = Math.round(Number(parsed.height))
+        if (win && !win.isDestroyed() && Number.isFinite(height)) {
+          const bounds = win.getBounds()
+          const nextHeight = Math.min(460, Math.max(140, height))
+          if (Math.abs(nextHeight - bounds.height) >= 6) {
+            win.setBounds({
+              x: bounds.x,
+              y: bounds.y + bounds.height - nextHeight,
+              width: bounds.width,
+              height: nextHeight,
+            })
+          }
         }
-        sendJson(res, 200, { ok: true, deltaY })
+        sendJson(res, 200, { ok: true })
       } catch (error) {
         sendJson(res, 400, { ok: false, error: String(error && error.message) })
       }
