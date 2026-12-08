@@ -8,17 +8,14 @@
 </head>
 <body>
   <div id="app">
-    <div id="bubble" class="bubble"></div>
-    <button id="minimize" class="minimize" title="收成小图标" aria-label="收成小图标">–</button>
+    <button id="minimize" class="minimize" title="收进托盘" aria-label="收进托盘">–</button>
     <div id="pet" class="pet">
       <div class="sprite-stack">
-        <img class="sprite sprite-a" src="assets/sprites/idle_0.png" alt="" draggable="false" />
-        <img class="sprite sprite-b" src="assets/sprites/idle_1.png" alt="" draggable="false" />
+        <img id="sprite" class="sprite" src="assets/sprites/idle_0.png" alt="" draggable="false" />
       </div>
       <div class="shadow"></div>
     </div>
     <div id="tasks" class="tasks"></div>
-    <img id="mini" class="mini" src="assets/icon.png" alt="小毛毯" draggable="false" />
   </div>
   <script src="renderer.js"></script>
 </body>

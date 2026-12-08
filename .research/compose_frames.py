@@ -1,7 +1,5 @@
-"""合成两帧摇尾贴图：尾巴在右（底图）、尾巴在左（身体贴回后的左尾图）。
-
-两帧共用同一裁切框与缩放，避免播放时整只猫跳动；再统一抠白底。
-"""
+﻿"""鍚堟垚涓ゅ抚鎽囧熬璐村浘锛氬熬宸村湪鍙筹紙搴曞浘锛夈€佸熬宸村湪宸︼紙韬綋璐村洖鍚庣殑宸﹀熬鍥撅級銆?
+涓ゅ抚鍏辩敤鍚屼竴瑁佸垏妗嗕笌缂╂斁锛岄伩鍏嶆挱鏀炬椂鏁村彧鐚烦鍔紱鍐嶇粺涓€鎶犵櫧搴曘€?"""
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -72,8 +70,8 @@ def build_frames(base_path: Path, left_path: Path, prefix: str) -> None:
 
 def main() -> None:
     pairs = [
-        ("idle", RAW / "idle.png", LEFT / "idle_gpt_left_body.png"),
-        ("working", RAW / "working_clean.png", LEFT / "working_gpt_left_body.png"),
+        ("idle", RAW / "idle.png", LEFT / "idle_stable_left.png"),
+        ("working", RAW / "working_clean.png", LEFT / "working_stable_left.png"),
     ]
     for prefix, base, left in pairs:
         if not base.exists() or not left.exists():
@@ -84,3 +82,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

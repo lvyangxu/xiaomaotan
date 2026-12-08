@@ -1,28 +1,24 @@
 const ENDPOINT = 'http://127.0.0.1:47821'
 const POLL_MS = 700
+const FRAME_MS = 150
 
-const bubble = document.getElementById('bubble')
+const sprite = document.getElementById('sprite')
 const tasksEl = document.getElementById('tasks')
-const mini = document.getElementById('mini')
 const minimizeBtn = document.getElementById('minimize')
-const layers = [
-  document.querySelector('.sprite-a'),
-  document.querySelector('.sprite-b'),
-]
 
-let collapsed = false
-
+// 每个状态一组帧，按「去-回」ping-pong 播放，切换时不闪
 const STATE_FRAMES = {
-  idle: ['assets/sprites/idle_0.png', 'assets/sprites/idle_1.png'],
-  working: ['assets/sprites/working_0.png', 'assets/sprites/working_1.png'],
-  waiting: ['assets/sprites/waiting.png', 'assets/sprites/waiting.png'],
-  done: ['assets/sprites/done.png', 'assets/sprites/done.png'],
+  idle: ['assets/sprites/idle_0.png', 'assets/sprites/idle_1.png', 'assets/sprites/idle_2.png', 'assets/sprites/idle_3.png'],
+  working: ['assets/sprites/working_0.png', 'assets/sprites/working_1.png', 'assets/sprites/working_2.png', 'assets/sprites/working_3.png'],
+  waiting: ['assets/sprites/waiting.png'],
+  done: ['assets/sprites/done.png'],
 }
 
 let sessions = []
 let spriteState = ''
+let frameIndex = 0
+let frameTimer = null
 let taskSignature = ''
-let bubbleTimer = null
 
 function baseName(p) {
   if (typeof p !== 'string' || !p) return ''
@@ -43,35 +39,32 @@ function aggregateState(list) {
   return 'idle'
 }
 
+function sequence(length) {
+  if (length <= 1) return [0]
+  // 0,1,...,n-1,n-2,...,1 —— 来回摆动
+  const forward = Array.from({ length }, (_, index) => index)
+  const backward = forward.slice(1, -1).reverse()
+  return forward.concat(backward)
+}
+
+let framePlan = [0]
+
 function setSpriteState(state) {
   if (state === spriteState) return
   spriteState = state
-  document.body.dataset.state = state
   const frames = STATE_FRAMES[state] || STATE_FRAMES.idle
-  layers.forEach((img, index) => {
-    img.src = frames[index]
-  })
-}
-
-function showBubble(text, sticky) {
-  if (!text) {
-    bubble.classList.remove('show')
-    return
+  framePlan = sequence(frames.length)
+  frameIndex = 0
+  sprite.src = frames[0]
+  if (frameTimer) clearInterval(frameTimer)
+  if (frames.length > 1) {
+    frameTimer = setInterval(() => {
+      frameIndex = (frameIndex + 1) % framePlan.length
+      sprite.src = frames[framePlan[frameIndex]]
+    }, FRAME_MS)
+  } else {
+    frameTimer = null
   }
-  bubble.textContent = text
-  bubble.classList.add('show')
-  if (!sticky) {
-    clearTimeout(bubbleTimer)
-    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 4000)
-  }
-}
-
-function bubbleText(list) {
-  const waiting = list.filter(item => item.waiting).length
-  const running = list.filter(item => item.running && !item.waiting).length
-  if (waiting > 0) return `${waiting} 个任务在等你确认`
-  if (running > 0) return `${running} 个任务进行中`
-  return ''
 }
 
 function renderTasks(list) {
@@ -111,41 +104,10 @@ function renderTasks(list) {
   })
 }
 
-function applyCollapsed(next) {
-  if (next === collapsed) return
-  collapsed = next
-  document.body.classList.toggle('collapsed', next)
-}
-
-async function postCollapsed(next) {
-  applyCollapsed(next)
-  try {
-    await fetch(`${ENDPOINT}/collapse`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ collapsed: next }),
-    })
-  } catch {
-    // ignore
-  }
-}
-
-minimizeBtn.addEventListener('click', event => {
-  event.stopPropagation()
-  postCollapsed(true)
-})
-
-mini.addEventListener('click', event => {
-  event.stopPropagation()
-  postCollapsed(false)
-})
-
 function render(data) {
-  if (typeof data.collapsed === 'boolean') applyCollapsed(data.collapsed)
   const all = Array.isArray(data.sessions) ? data.sessions : []
   sessions = all.filter(item => item.running || item.waiting)
   setSpriteState(aggregateState(sessions))
-  showBubble(bubbleText(sessions), sessions.some(item => item.waiting))
   renderTasks(sessions)
 }
 
@@ -171,5 +133,14 @@ async function focusSession(sessionId) {
     // ignore
   }
 }
+
+minimizeBtn.addEventListener('click', event => {
+  event.stopPropagation()
+  fetch(`${ENDPOINT}/collapse`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ collapsed: true }),
+  }).catch(() => {})
+})
 
 poll()

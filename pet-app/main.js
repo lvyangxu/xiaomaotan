@@ -7,8 +7,6 @@ const PORT = 47821
 const HOST = '127.0.0.1'
 const WINDOW_WIDTH = 236
 const WINDOW_HEIGHT = 320
-const COLLAPSED_WIDTH = 72
-const COLLAPSED_HEIGHT = 72
 
 /** @type {BrowserWindow | null} */
 let win = null
@@ -23,15 +21,8 @@ const commands = []
 function setCollapsed(next) {
   collapsed = Boolean(next)
   if (!win || win.isDestroyed()) return
-  const bounds = win.getBounds()
-  const width = collapsed ? COLLAPSED_WIDTH : WINDOW_WIDTH
-  const height = collapsed ? COLLAPSED_HEIGHT : WINDOW_HEIGHT
-  win.setBounds({
-    x: bounds.x + bounds.width - width,
-    y: bounds.y + bounds.height - height,
-    width,
-    height,
-  })
+  if (collapsed) win.hide()
+  else win.showInactive()
 }
 
 function createWindow() {
@@ -228,8 +219,13 @@ function createTray() {
 
 function toggleWindow() {
   if (!win || win.isDestroyed()) return
-  if (win.isVisible()) win.hide()
-  else win.showInactive()
+  if (win.isVisible()) {
+    win.hide()
+    collapsed = true
+  } else {
+    win.showInactive()
+    collapsed = false
+  }
 }
 
 app.whenReady().then(() => {
