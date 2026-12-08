@@ -47,25 +47,19 @@ body {
   filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.38));
 }
 
-/* 三帧循环：只有尾巴在动，身体像素保持稳定 */
-.sprite-a { animation: frame-a 3.2s steps(1, end) infinite; }
-.sprite-b { animation: frame-b 3.2s steps(1, end) infinite; }
-.sprite-c { animation: frame-c 3.2s steps(1, end) infinite; }
+/* 两帧交替：尾巴左右摆，身体像素保持不变 */
+.sprite-a { animation: tail-a 3.8s ease-in-out infinite; }
+.sprite-b { animation: tail-b 3.8s ease-in-out infinite; }
 
-@keyframes frame-a {
-  0%, 32% { opacity: 1; }
-  33%, 100% { opacity: 0; }
+@keyframes tail-a {
+  0%, 38% { opacity: 1; }
+  50%, 88% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
-@keyframes frame-b {
-  0%, 32% { opacity: 0; }
-  33%, 65% { opacity: 1; }
-  66%, 100% { opacity: 0; }
-}
-
-@keyframes frame-c {
-  0%, 65% { opacity: 0; }
-  66%, 99% { opacity: 1; }
+@keyframes tail-b {
+  0%, 38% { opacity: 0; }
+  50%, 88% { opacity: 1; }
   100% { opacity: 0; }
 }
 

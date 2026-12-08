@@ -6,14 +6,13 @@ const tasksEl = document.getElementById('tasks')
 const layers = [
   document.querySelector('.sprite-a'),
   document.querySelector('.sprite-b'),
-  document.querySelector('.sprite-c'),
 ]
 
 const STATE_FRAMES = {
-  idle: ['assets/sprites/idle_0.png', 'assets/sprites/idle_1.png', 'assets/sprites/idle_2.png'],
-  working: ['assets/sprites/working_0.png', 'assets/sprites/working_1.png', 'assets/sprites/working_2.png'],
-  waiting: ['assets/sprites/waiting.png', 'assets/sprites/waiting.png', 'assets/sprites/waiting.png'],
-  done: ['assets/sprites/done.png', 'assets/sprites/done.png', 'assets/sprites/done.png'],
+  idle: ['assets/sprites/idle_0.png', 'assets/sprites/idle_1.png'],
+  working: ['assets/sprites/working_0.png', 'assets/sprites/working_1.png'],
+  waiting: ['assets/sprites/waiting.png', 'assets/sprites/waiting.png'],
+  done: ['assets/sprites/done.png', 'assets/sprites/done.png'],
 }
 
 let sessions = []
@@ -68,7 +67,7 @@ function bubbleText(list) {
   const running = list.filter(item => item.running && !item.waiting).length
   if (waiting > 0) return `${waiting} 个任务在等你确认`
   if (running > 0) return `${running} 个任务进行中`
-  return '小毛毯在打盹'
+  return ''
 }
 
 function renderTasks(list) {
