@@ -27,7 +27,7 @@ Qoder 的 hooks 在 `~/.qoder-cn/settings.json`（Qoder CN）或 `~/.qoder/setti
 ```json
 {
   "hooks": {
-    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"D:\\git\\ai\\xiaomaotan\\qoder-bridge\\qoder-pet-hook.mjs\"", "timeout": 5 }] }]
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"<仓库路径>/qoder-bridge/qoder-pet-hook.mjs\"", "timeout": 5 }] }]
   }
 }
 ```

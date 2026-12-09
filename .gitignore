@@ -1,7 +1,6 @@
-node_modules/
+﻿node_modules/
 .tools/
-.research/work/
-.research/frames/
-.research/*.png
+.research/
 pet-app/assets/raw/
+pet.log
 *.log
