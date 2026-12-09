@@ -35,15 +35,23 @@ def content(image: Image.Image) -> np.ndarray:
 
 
 def variant_frame(base: Image.Image, variant_path: Path) -> Image.Image:
+    """用底图覆盖变体图，只有尾巴区域保留变体。
+
+    关键：除了尾巴区域之外**整张图**都用底图（不再按「非白像素」判断），
+    否则白色/浅色胡须会被判成背景而漏掉，变体图里的旧胡须透出来，
+    播放动画时脸和胡须就会闪。
+    """
     variant = Image.open(variant_path).convert("RGB")
     if variant.size != base.size:
         variant = variant.resize(base.size, Image.LANCZOS)
 
-    shape = (base.size[1], base.size[0])
-    base_m = content(base)
-    body = base_m & (~zone(shape, TAIL_RIGHT)) & (~zone(shape, TAIL_LEFT))
+    width, height = base.size
+    mask = Image.new("L", (width, height), 255)
+    draw = ImageDraw.Draw(mask)
+    for box in (TAIL_RIGHT, TAIL_LEFT):
+        draw.rectangle((box[0], box[1], box[2], box[3]), fill=0)
+    mask = mask.filter(ImageFilter.GaussianBlur(8))
 
-    mask = Image.fromarray((body * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(4))
     out = variant.copy()
     out.paste(base, (0, 0), mask)
     return out
@@ -75,10 +83,11 @@ def matte(image: Image.Image) -> Image.Image:
 
 
 def pick(name: str) -> Path:
-    amber = RAW / f"{name}_amber.png"
-    if amber.exists():
-        return amber
-    return RAW / f"{name}_eyes-whiskers.png"
+    for suffix in ("_amber2", "_amber", "_eyes-whiskers"):
+        candidate = RAW / f"{name}{suffix}.png"
+        if candidate.exists():
+            return candidate
+    return RAW / f"{name}.png"
 
 
 def main() -> None:
