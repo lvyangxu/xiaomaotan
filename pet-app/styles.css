@@ -197,6 +197,15 @@ body.tasks-collapsed .tasks { display: none; }
   color: #ece9e1;
 }
 
+/* 同一工作区里聚合了几个会话 */
+.count {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  line-height: 1;
+  color: rgba(240, 238, 232, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
 .src {
   flex: 0 0 auto;
   width: 15px;
@@ -226,6 +235,7 @@ body.tasks-collapsed .tasks { display: none; }
 .task.done { opacity: 0.72; }
 .task.done .dot { background: #7f8792; box-shadow: none; }
 .task.done .title { color: #c3c0b8; }
+.task.done .count { color: rgba(195, 192, 184, 0.55); }
 
 .empty {
   font-size: 10px;

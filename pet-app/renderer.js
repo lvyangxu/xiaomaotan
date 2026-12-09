@@ -158,29 +158,54 @@ function setSpriteState(state) {
   }
 }
 
+function groupByWorkspace(list) {
+  const groups = new Map()
+  for (const session of list) {
+    const key = workspaceOf(session)
+    let group = groups.get(key)
+    if (group === undefined) {
+      group = { workspace: key, sessions: [], waiting: false, running: false, updatedAt: 0 }
+      groups.set(key, group)
+    }
+    group.sessions.push(session)
+    group.waiting = group.waiting || session.waiting === true
+    group.running = group.running || session.running === true
+    group.updatedAt = Math.max(group.updatedAt, session.updatedAt || 0)
+  }
+  for (const group of groups.values()) {
+    group.sessions.sort((a, b) => Number(b.waiting) - Number(a.waiting)
+      || Number(b.running) - Number(a.running)
+      || (b.updatedAt || 0) - (a.updatedAt || 0))
+    group.first = group.sessions[0]
+    group.done = !group.running && !group.waiting
+  }
+  return [...groups.values()].sort((a, b) => Number(b.waiting) - Number(a.waiting)
+    || Number(b.running) - Number(a.running)
+    || b.updatedAt - a.updatedAt)
+}
+
 function renderTasks(list) {
   const total = list.length
   taskCount.textContent = total > 0 ? `${total} 个任务` : '暂无任务'
   taskbar.classList.toggle('waiting', list.some(item => item.waiting))
   taskbar.classList.toggle('empty', total === 0)
 
-  const ordered = [...list].sort((a, b) => Number(b.waiting) - Number(a.waiting)
-    || Number(b.running) - Number(a.running)
-    || (b.updatedAt || 0) - (a.updatedAt || 0))
-  const visible = ordered.slice(0, 4)
-  const labels = new Map()
-  for (const item of visible) {
-    const label = workspaceOf(item)
-    labels.set(label, (labels.get(label) || 0) + 1)
-  }
-  const signature = JSON.stringify(visible.map(item => [
-    item.sessionId, item.waiting, item.running, workspaceOf(item), labels.get(workspaceOf(item)), item.title,
+  // 按工作区聚合：一行一个工作区，数量写在行尾；点击跳到该工作区优先级最高的会话
+  const groups = groupByWorkspace(list).slice(0, 4)
+  const signature = JSON.stringify(groups.map(group => [
+    group.workspace,
+    group.sessions.length,
+    group.waiting,
+    group.running,
+    group.first.sessionId,
+    [...new Set(group.sessions.map(item => item.source || 'dsh'))].join(','),
+    group.sessions.map(item => item.title || '').join('\u0000'),
   ]))
   if (signature === taskSignature) return
   taskSignature = signature
 
   tasksEl.textContent = ''
-  if (visible.length === 0) {
+  if (groups.length === 0) {
     const empty = document.createElement('div')
     empty.className = 'empty'
     empty.textContent = '暂无进行中的任务'
@@ -189,38 +214,46 @@ function renderTasks(list) {
     return
   }
 
-  const seen = new Map()
-  visible.forEach(session => {
-    const done = !session.running && !session.waiting
-    const label = workspaceOf(session)
-    const ordinal = (seen.get(label) || 0) + 1
-    seen.set(label, ordinal)
-    // 同一个工作区里有多个会话时，加个序号区分
-    const display = labels.get(label) > 1 ? `${label} · ${ordinal}` : label
-
+  groups.forEach(group => {
+    const first = group.first
+    const count = group.sessions.length
     const row = document.createElement('div')
-    row.className = 'task' + (session.waiting ? ' waiting' : '') + (done ? ' done' : '')
-    row.dataset.sessionId = session.sessionId
-    row.title = `${session.title || label}\n${session.cwd || ''}${done ? '\n已完成，点击跳转后移除' : ''}`
+    row.className = 'task' + (group.waiting ? ' waiting' : '') + (group.done ? ' done' : '')
+    row.dataset.sessionId = first.sessionId
+    row.title = [
+      `${group.workspace}（${count} 个任务）`,
+      ...group.sessions.map(session => `· ${session.title || String(session.sessionId).slice(0, 8)}`),
+      first.cwd || '',
+      group.done ? '已完成，点击跳转后移除' : '点击切到第一个任务',
+    ].filter(Boolean).join('\n')
 
     const badge = document.createElement('span')
-    badge.className = 'src src-' + (session.source === 'qoder' ? 'qoder' : 'dsh')
-    badge.textContent = session.source === 'qoder' ? 'Q' : 'D'
+    badge.className = 'src src-' + (first.source === 'qoder' ? 'qoder' : 'dsh')
+    badge.textContent = first.source === 'qoder' ? 'Q' : 'D'
 
     const title = document.createElement('span')
     title.className = 'title'
-    title.textContent = display
+    title.textContent = group.workspace
+
+    row.append(badge, title)
+
+    if (count > 1) {
+      const countEl = document.createElement('span')
+      countEl.className = 'count'
+      countEl.textContent = `×${count}`
+      row.append(countEl)
+    }
 
     const dot = document.createElement('span')
     dot.className = 'dot'
+    row.append(dot)
 
-    row.append(badge, title, dot)
     row.addEventListener('click', () => {
-      focusSession(session.sessionId, session.source)
-      if (done) {
-        dismissed.set(session.sessionId, Date.now())
+      focusSession(first.sessionId, first.source)
+      if (group.done) {
+        for (const session of group.sessions) dismissed.set(session.sessionId, Date.now())
         taskSignature = ''
-        renderTasks(sessions)
+        renderTasks(sessions.filter(item => !dismissed.has(item.sessionId)))
       }
     })
     tasksEl.appendChild(row)
