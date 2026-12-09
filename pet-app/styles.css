@@ -50,7 +50,7 @@ body {
 }
 
 .taskbar {
-  width: 100%;
+  max-width: 100%;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -89,11 +89,78 @@ body {
   transition: transform 0.15s ease;
 }
 
+/* 对话气泡：显示最近一段助手输出，超出高度的部分从顶部淡出 */
+.bubble {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px 6px;
+  border-radius: 10px;
+  background: rgba(26, 28, 32, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: border-color 0.15s ease;
+}
+
+.bubble[hidden] { display: none; }
+.bubble:hover { border-color: rgba(255, 255, 255, 0.2); }
+
+.bubble-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 12px;
+  margin-bottom: 1px;
+  font-size: 9.5px;
+  color: rgba(240, 238, 232, 0.55);
+}
+
+.bubble-ws {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bubble-state { flex: 0 0 auto; color: #65d07d; }
+.bubble.waiting .bubble-state { color: #ffb05c; }
+
+.bubble-text {
+  max-height: 64px;
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.42;
+  color: #ece9e1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bubble-text.fade {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
+}
+
+.bubble.streaming .bubble-text::after {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 9px;
+  margin-left: 2px;
+  vertical-align: -1px;
+  background: #65d07d;
+  animation: bubble-caret 1.1s steps(2, start) infinite;
+}
+
+@keyframes bubble-caret {
+  50% { opacity: 0; }
+}
+
 body.tasks-collapsed .chev { transform: rotate(-90deg); }
 body.tasks-collapsed .tasks { display: none; }
 
 .tasks {
-  width: 100%;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 3px;

@@ -12,7 +12,7 @@ dsh-pet-bridge/   DSH 插件（Host + Client）
   client.js       轮询桌宠的指令队列，调用 uiWorkspace.openSession 切会话
 pet-app/          Electron 桌宠
   main.js         透明置顶窗口 + 本机 HTTP 服务 127.0.0.1:47821 + 激活 DSH 窗口
-  renderer.js     状态轮询、任务列表、尾巴动画
+  renderer.js     状态轮询、工作区任务列表、对话气泡、尾巴动画
   preload.js      自绘拖拽用的 IPC 桥
   assets/sprites/ 抠好的透明贴图（idle / working 各 4 帧，waiting / done 各 1 帧）
 qoder-bridge/     Qoder hooks 适配器（可选）
@@ -45,7 +45,9 @@ npm start
 
 ## 交互
 
+- 任务行显示**工作区名字**（取 DSH 工作区标题，取不到就用目录名）；同一个工作区有多个会话时加 `· 1`、`· 2` 序号，完整会话标题在悬停提示里。
 - 点击任务行：DSH 任务切到该会话；Qoder 任务把 Qoder 窗口带到前台（无会话级跳转）。
+- 猫和任务条之间是对话气泡：实时显示助手正在输出的正文，超出高度时保留最新几行、顶部淡出；会话结束后内容保留最多 30 分钟。点气泡也能切到对应会话。
 - 已完成的会话在列表里保留 30 分钟并置灰；点一下跳转后立即移除。
 - 任务区上方有状态条，点一下可收起成 `● N 个任务` 的徽标，状态会记住。
 - 鼠标滚轮在猫身上滚动可放大 / 缩小（0.7x ~ 1.35x，会记住）。
@@ -57,7 +59,9 @@ npm start
 DSH 没有对外的任务状态 HTTP 接口，扩展单位是 Cordis 插件，所以桥接插件挂在 DSH 进程里旁听：
 
 - `api-session/added` / `api-session/status` / `api-session/removed` —— 有哪些会话、哪个在跑；
-- `session/event` 里的 `turn/start`、`turn/end`、`approval/asked`、`approval/decided`、`session/title`。
+- `session/event` 里的 `turn/start`、`turn/end`、`approval/asked`、`approval/decided`、`session/title`、`assistant/message`；
+- `agent/assistant-stream` —— 助手正文的流式分片，攒成气泡里显示的最近一段输出；
+- `workspaceRegistry` —— 会话所属工作区的标题（用户改过名也能跟上）。
 
 桌宠把多个来源（`dsh` / `qoder`）的快照按 `sessionId` 合并后渲染；点击任务时，桌宠只负责把窗口置前并把 `sessionId` 放进队列，真正的会话切换由 DSH 的客户端插件调用 `uiWorkspace.openSession` 完成。
 
@@ -76,6 +80,7 @@ Qoder 通过官方 hooks 接入，不需要给它写插件：
 - `qoder-bridge/qoder-pet-hook.mjs` 从 stdin 读事件、汇总后 POST 到桌宠，`source` 为 `qoder`；
 - 事件映射见 `qoder-bridge/README.md`；
 - 桌宠里 Qoder 任务带蓝色 `Q` 角标，DSH 任务带灰色 `D` 角标；
+- Qoder 没有工作区概念，任务行显示工作目录名；hooks 也拿不到正文，所以 Qoder 任务不出对话气泡；
 - 点击 Qoder 任务只会把 Qoder 窗口激活，不能切到具体会话（Qoder 没有 `openSession` 这类接口）；
 - 已完成的 Qoder 会话同样保留 30 分钟再消失。
 
@@ -85,6 +90,9 @@ Qoder 通过官方 hooks 接入，不需要给它写插件：
 
 - 只覆盖 DSH 桌面端当前窗口；不处理浏览器里另开的页面。
 - 等待确认状态基于 `approval/asked` / `approval/decided`，尚未接入 `ask_user_question`。
+- 对话气泡只取助手正文（`text-delta`），不含思考过程、工具调用参数和用户消息；每段最多保留约 600 字，超出后从顶部滚出。
+- 气泡显示的是最近一个活跃会话的输出；多个会话同时说话时，只会显示最活跃的那一个。
+- 改了 `dsh-pet-bridge` 需要重启 DSH（宿主插件）；只改桌宠则重启 `npm start` 即可。
 - working 的尾巴变体复用 idle 的尾巴图再贴回 working 身体；两者姿势一致，肉眼基本无差。
 - 尾巴变体在左右两侧的拼接处仍有一点点发丝差异，128px 显示下不明显。
 
