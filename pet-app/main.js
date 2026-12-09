@@ -337,7 +337,7 @@ function startServer(attempt = 0) {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png'))
   tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon)
-  tray.setToolTip('小毛毯 · DSH 桌宠')
+  tray.setToolTip('小毛毯')
   const menu = Menu.buildFromTemplate([
     { label: '显示 / 隐藏', click: toggleWindow },
     { label: '打开调试', click: () => { if (win && !win.isDestroyed()) win.webContents.openDevTools({ mode: 'detach' }) } },
