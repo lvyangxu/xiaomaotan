@@ -270,15 +270,24 @@ function startServer(attempt = 0) {
       try {
         const parsed = JSON.parse(await readBody(req))
         const height = Math.round(Number(parsed.height))
+        // 收起/展开任务列表时锚定窗口顶部，猫不动、窗口从下方伸缩；
+        // 其他高度变化（任务增减、气泡）仍锚定底部，保持贴屏幕底边
+        const anchorTop = parsed.anchor === 'top'
         if (win && !win.isDestroyed() && Number.isFinite(height)) {
           const bounds = win.getBounds()
           const nextHeight = Math.min(460, Math.max(140, height))
           if (Math.abs(nextHeight - bounds.height) >= 6) {
             // 透明窗口 resize 前再确认一次背景色，避免偶发白底
             win.setBackgroundColor('#00000000')
+            const workArea = screen.getDisplayMatching(bounds).workArea
+            const maxBottom = workArea.y + workArea.height - 12
+            let nextY = anchorTop ? bounds.y : bounds.y + bounds.height - nextHeight
+            // 顶部锚定时如果内容高到超出屏幕底边，就整体上移，保证列表不被切掉
+            if (nextY + nextHeight > maxBottom) nextY = maxBottom - nextHeight
+            if (nextY < workArea.y) nextY = workArea.y
             win.setBounds({
               x: bounds.x,
-              y: bounds.y + bounds.height - nextHeight,
+              y: nextY,
               width: bounds.width,
               height: nextHeight,
             })

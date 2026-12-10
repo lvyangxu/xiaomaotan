@@ -27,13 +27,15 @@ taskbar.addEventListener('click', () => {
   tasksCollapsed = !tasksCollapsed
   localStorage.setItem('tasksCollapsed', tasksCollapsed ? '1' : '0')
   applyTasksCollapsed()
-  setTimeout(syncWindowHeight, 120)
+  // 收起/展开时窗口从下方伸缩，猫的坐标保持不动
+  syncWindowHeight('top')
+  setTimeout(() => syncWindowHeight('top'), 150)
 })
 
 applyTasksCollapsed()
 
 let lastHeightSent = 0
-function syncWindowHeight() {
+function syncWindowHeight(anchor = 'bottom') {
   const petHeight = petEl.getBoundingClientRect().height
   const barHeight = taskbar.offsetHeight
   const tasksHeight = tasksEl.offsetHeight
@@ -45,7 +47,7 @@ function syncWindowHeight() {
   fetch(`${ENDPOINT}/resize`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ height: desired }),
+    body: JSON.stringify({ height: desired, anchor }),
   }).catch(() => {})
 }
 
