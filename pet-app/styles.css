@@ -13,11 +13,13 @@ body {
   position: relative;
   height: 100%;
   box-sizing: border-box;
-  padding: 10px 6px 4px;
+  /* 顶部留白给贴图投影；内容改为顶部对齐：窗口 resize 有一两帧延迟，
+     底部对齐会让猫在旧视口高度里被推到窗口外面，闪一下 */
+  padding: 22px 6px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 2px;
 }
 

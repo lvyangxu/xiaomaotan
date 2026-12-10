@@ -27,6 +27,10 @@ let win = null
 let tray = null
 let collapsed = false
 let petScale = 1
+let readyToShow = false
+let firstBoundsApplied = false
+let windowShown = false
+let fallbackShow = false
 /** @type {Map<string, { sessions: any[]; ts: number }>} 按来源（dsh / qoder）分开存 */
 const sources = new Map()
 let snapshot = { sessions: [], ts: 0 }
@@ -53,7 +57,7 @@ function setCollapsed(next) {
   collapsed = Boolean(next)
   if (!win || win.isDestroyed()) return
   if (collapsed) win.hide()
-  else win.showInactive()
+  else if (windowShown) win.showInactive()
 }
 
 function createWindow() {
@@ -87,10 +91,23 @@ function createWindow() {
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   win.loadFile(path.join(__dirname, 'index.html'))
   win.once('ready-to-show', () => {
-    win.setBackgroundColor('#00000000')
-    win.showInactive()
+    // 等渲染进程把内容高度报上来再显示，避免开局先按默认 320 显示再缩一次
+    readyToShow = true
+    maybeShowWindow()
+    setTimeout(() => {
+      fallbackShow = true
+      maybeShowWindow()
+    }, 1500)
   })
   win.on('closed', () => { win = null })
+}
+
+function maybeShowWindow() {
+  if (!win || win.isDestroyed() || windowShown) return
+  if (!readyToShow || (!firstBoundsApplied && !fallbackShow)) return
+  windowShown = true
+  win.setBackgroundColor('#00000000')
+  win.showInactive()
 }
 
 function focusApp(processNames) {
@@ -257,6 +274,8 @@ function startServer(attempt = 0) {
           const bounds = win.getBounds()
           const nextHeight = Math.min(460, Math.max(140, height))
           if (Math.abs(nextHeight - bounds.height) >= 6) {
+            // 透明窗口 resize 前再确认一次背景色，避免偶发白底
+            win.setBackgroundColor('#00000000')
             win.setBounds({
               x: bounds.x,
               y: bounds.y + bounds.height - nextHeight,
@@ -264,6 +283,8 @@ function startServer(attempt = 0) {
               height: nextHeight,
             })
           }
+          firstBoundsApplied = true
+          maybeShowWindow()
         }
         sendJson(res, 200, { ok: true })
       } catch (error) {
@@ -349,7 +370,7 @@ function createTray() {
 }
 
 function toggleWindow() {
-  if (!win || win.isDestroyed()) return
+  if (!win || win.isDestroyed() || !windowShown) return
   if (win.isVisible()) {
     win.hide()
     collapsed = true
