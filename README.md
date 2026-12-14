@@ -14,6 +14,9 @@ pet-app/          Electron 桌宠
   main.js         透明置顶窗口 + 本机 HTTP 服务 127.0.0.1:47821 + 激活 DSH 窗口
   renderer.js     状态轮询、工作区任务列表、对话气泡、尾巴动画
   preload.js      自绘拖拽用的 IPC 桥
+  start.ps1       快捷方式启动器（查重 + 清环境变量后拉起 Electron）
+  launch.vbs      无控制台入口，快捷方式指向它
+  create-shortcut.ps1  在桌面创建「小毛毯」快捷方式
   assets/sprites/ 抠好的透明贴图（idle / working 各 4 帧，waiting / done 各 1 帧）
 qoder-bridge/     Qoder hooks 适配器（可选）
 ```
@@ -31,6 +34,16 @@ npm start
 #    （DSH → 插件 → 添加插件 → 选择该目录）
 ```
 
+### 桌面快捷方式
+
+- 桌面上的「小毛毯」双击启动，不开终端；如果它已经在运行（或收在托盘里），双击会把窗口唤回来。
+- 快捷方式 → `pet-app\launch.vbs`（wscript 无窗口）→ `start.ps1`（先清掉从 DSH 继承的 `ELECTRON_RUN_AS_NODE`，再拉起 Electron）。
+- 换机器或移动仓库后，重跑一次创建脚本：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File pet-app\create-shortcut.ps1
+```
+
 桌宠启动后监听 `127.0.0.1:47821`：
 
 | 接口 | 用途 |
@@ -40,7 +53,7 @@ npm start
 | `POST /focus {sessionId, source}` | 入队切换指令并激活对应窗口 |
 | `GET /take-command` | DSH 客户端插件取走切换指令 |
 | `POST /wheel {scale}` | 保存缩放比例 |
-| `POST /resize {height}` | 按内容调整窗口高度（底部锚定） |
+| `POST /resize {height, anchor}` | 按内容调整窗口高度；`anchor: top` 时固定顶边，其余贴底边 |
 | `POST /collapse {collapsed}` | 收进 / 恢复托盘 |
 
 ## 交互
